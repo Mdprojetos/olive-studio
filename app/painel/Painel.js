@@ -139,6 +139,7 @@ function Conteudo({ token, sair }) {
         <div className="kpi"><small>Presença confirmada</small><b>{hj.filter(a => a.presenca_confirmada_em).length} de {hj.length}</b></div>
         <div className="kpi"><small>Lembretes a enviar</small><b>{lemb.filter(a => !a.lembrete_enviado_em).length}</b></div>
       </div>
+      <EsperaAviso api={api} abrir={() => setAba('espera')} />
       <h2>Hoje · {dataLonga(hoje)}</h2>
       <div className="list">{hj.length ? hj.map(a => <div key={a.id}>{item(a)}</div>) : <p className="muted">Nenhum atendimento hoje.</p>}</div>
       <h2>Lembretes · {dataLonga(somaDias(hoje, 2))}</h2>
@@ -194,6 +195,7 @@ function Conteudo({ token, sair }) {
       </div>
     </>;
   }
+  if (aba === 'espera') corpo = <Espera api={api} />;
   if (aba === 'clientes') corpo = <Clientes api={api} />;
   if (aba === 'cadastros') corpo = <Clientes api={api} cadastros />;
   if (aba === 'bloquear' && dados) corpo = <Bloquear api={api} pros={pros} onFeito={carregar} />;
@@ -201,7 +203,7 @@ function Conteudo({ token, sair }) {
   return <main className="painel">
     <div className="ptop"><h1>Olive Studio · Painel</h1><button className="sm" onClick={sair}>Sair</button></div>
     <div className="tabs" role="tablist">
-      {[['hoje', 'Hoje'], ['agenda', 'Agenda'], ['clientes', 'Clientes'], ['cadastros', 'Cadastros'], ['bloquear', 'Bloquear horário']].map(([k, t]) =>
+      {[['hoje', 'Hoje'], ['agenda', 'Agenda'], ['espera', 'Lista de espera'], ['clientes', 'Clientes'], ['cadastros', 'Cadastros'], ['bloquear', 'Bloquear horário']].map(([k, t]) =>
         <button key={k} role="tab" aria-selected={aba === k} onClick={() => { setAba(k); setAberto(null); }}>{t}</button>)}
     </div>
     {aviso && <p className="alert" role="alert">{aviso}</p>}
@@ -310,4 +312,38 @@ function Bloquear({ api, pros, onFeito }) {
         <button className="sm" onClick={() => api(`/api/painel/bloqueio?id=${b.id}`, { method: 'DELETE' }).then(() => { recarrega(); onFeito(); })}>Remover</button></div>; })}
     </div>
   </div>;
+}
+
+const PERIODO = { manha: 'Manhã', tarde: 'Tarde', qualquer: 'Qualquer horário' };
+
+function EsperaAviso({ api, abrir }) {
+  const [n, setN] = useState(0);
+  useEffect(() => { api('/api/painel/espera').then(j => setN(j.espera.filter(e => e.vagou && e.status === 'aguardando').length)).catch(() => {}); }, [api]);
+  if (!n) return null;
+  return <p className="alert">Abriu horário em dia com lista de espera: {n} cliente{n > 1 ? 's' : ''} para avisar. <button className="sm pri" onClick={abrir}>Ver lista de espera</button></p>;
+}
+
+function Espera({ api }) {
+  const [lista, setLista] = useState(null);
+  const carrega = useCallback(() => api('/api/painel/espera').then(j => setLista(j.espera)).catch(() => setLista([])), [api]);
+  useEffect(() => { carrega(); }, [carrega]);
+  const acao = (e, acao) => api('/api/painel/espera', { method: 'POST', body: JSON.stringify({ id: e.id, acao }) }).then(carrega);
+  const msg = e => `Olá, ${e.nome.split(' ')[0]}! Aqui é do Olive Studio. Abriu um horário em ${dataLonga(e.data)}, que você pediu na lista de espera. Para agendar, é só escolher aqui: ${location.origin}/agendar${e.servicos[0] ? '?servico=' + e.servicos[0].id : ''}\n\nQuem agendar primeiro fica com a vaga.`;
+  if (!lista) return <p className="muted">Carregando…</p>;
+  const ordenada = [...lista].sort((a, b) => (b.vagou && b.status === 'aguardando') - (a.vagou && a.status === 'aguardando') || a.data.localeCompare(b.data));
+  return <>
+    <p className="legend">Clientes que querem um dia lotado. Quando alguém cancela nesse dia, aparece "Abriu horário": avise pelo WhatsApp e quem agendar primeiro fica com a vaga.</p>
+    <div className="list">
+      {!ordenada.length && <p className="muted">Ninguém na lista de espera.</p>}
+      {ordenada.map(e => <div key={e.id} className="item">
+        <div className="row"><b>{dataLonga(e.data)} · {PERIODO[e.periodo]}</b>
+          {e.status === 'avisada' ? <span className="tag ok">Avisada</span> : e.vagou ? <span className="tag warn">Abriu horário</span> : <span className="tag">Aguardando</span>}</div>
+        <div className="row"><span>{e.nome} · {telFormata(e.telefone)}</span><span className="muted">{e.servicos.map(x => x.nome).join(' + ') || 'Serviço não informado'}</span></div>
+        <div className="btns">
+          <a className={'sm' + (e.vagou && e.status === 'aguardando' ? ' pri' : '')} href={waLink(msg(e), '55' + e.telefone)} target="_blank" rel="noopener" onClick={() => acao(e, 'avisada')}>Avisar no WhatsApp</a>
+          <button className="sm" onClick={() => acao(e, 'remover')}>Tirar da lista</button>
+        </div>
+      </div>)}
+    </div>
+  </>;
 }

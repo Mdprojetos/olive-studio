@@ -21,6 +21,7 @@ export default function Agendar({ servicos, profissionais, config, inicial, rema
   const [enviando, setEnviando] = useState(false);
   const [feito, setFeito] = useState(null);
   const [antigo, setAntigo] = useState(null);
+  const [espera, setEspera] = useState({ data: '', periodo: 'qualquer', ok: false });
 
   const itens = servicos.filter(s => sel.has(s.id));
   const duracao = itens.reduce((a, s) => a + s.duracao_min, 0);
@@ -50,7 +51,7 @@ export default function Agendar({ servicos, profissionais, config, inicial, rema
   }, [passo, sel, pro, remarcar]);
 
   const diaInfo = disp?.dias.find(d => d.data === dia);
-  const voltar = () => { setErro(''); if (passo === -1 && cadForm) setCadForm(false); else if (passo === 4 && cad) setPasso(2); else setPasso(p => p - 1); };
+  const voltar = () => { setErro(''); if (passo === 10) setPasso(2); else if (passo === -1 && cadForm) setCadForm(false); else if (passo === 4 && cad) setPasso(2); else setPasso(p => p - 1); };
 
   async function confirmar() {
     setErro(''); setEnviando(true);
@@ -72,11 +73,11 @@ export default function Agendar({ servicos, profissionais, config, inicial, rema
     finally { setEnviando(false); }
   }
 
-  let titulo = passo < 0 ? 'Antes de começar' : passo < 5 ? `Passo ${passo + 1} de 5 · ${PASSOS[passo]}` : remarcar ? 'Remarcado' : 'Agendamento concluído';
-  if (remarcar && passo >= 0 && passo < 5) titulo = 'Remarcar · ' + PASSOS[passo];
+  let titulo = passo === 10 ? 'Lista de espera' : passo < 0 ? 'Antes de começar' : passo < 5 ? `Passo ${passo + 1} de 5 · ${PASSOS[passo]}` : remarcar ? 'Remarcado' : 'Agendamento concluído';
+  if (remarcar && passo >= 0 && passo < 5 && passo !== 10) titulo = 'Remarcar · ' + PASSOS[passo];
 
   let corpo = null, rodape = null;
-  const podeVoltar = (passo >= 0 && passo < 5 && !(remarcar && passo === 1)) || (passo === -1 && cadForm);
+  const podeVoltar = (passo >= 0 && passo < 5 && !(remarcar && passo === 1)) || (passo === -1 && cadForm) || (passo === 10 && !espera.ok);
 
   if (passo === -3) {
     corpo = <><h2>Não foi possível remarcar</h2><p className="err">{erro}</p>
@@ -151,11 +152,47 @@ export default function Agendar({ servicos, profissionais, config, inicial, rema
           </div>
           <p className="legend">Duração: {duracaoTxt(disp.duracao)}. Horários riscados já estão ocupados.</p>
         </>}
+        {!remarcar && <button className="ghost" onClick={() => { setErro(''); setEspera(e => ({ ...e, ok: false, data: dia || disp.dias.find(d => d.aberto && !d.horarios.some(h => h.livre))?.data || '' })); setPasso(10); }}>
+          Não achou um horário bom? Entrar na lista de espera</button>}
       </>}
     </>;
     rodape = <button className="cta" disabled={min === null} onClick={() => { setErro(''); setPasso(cad || remarcar ? 4 : 3); }}>
       {min === null ? 'Escolha o dia e o horário' : `Continuar · ${dataLonga(dia)}, ${hhmm(min)}`}
     </button>;
+  } else if (passo === 10 && espera.ok) {
+    corpo = <>
+      <div className="okmsg"><b>Você está na lista de espera!</b>
+        <p>Se abrir um horário em {dataLonga(espera.data)}, o salão te chama no WhatsApp. Quem responder primeiro fica com a vaga.</p></div>
+      <div className="actions"><a className="ghost" href="/">Voltar ao site</a></div>
+    </>;
+  } else if (passo === 10) {
+    const dados = cad || form;
+    const abertos = (disp?.dias || []).filter(d => d.aberto && d.data > (disp?.dias[0]?.data || ''));
+    corpo = <>
+      <h2>Lista de espera</h2>
+      <p className="legend">Se alguém cancelar no dia que você quer, o salão te avisa pelo WhatsApp.</p>
+      <div><label htmlFor="e-dia">Dia</label>
+        <select id="e-dia" value={espera.data} onChange={e => setEspera(v => ({ ...v, data: e.target.value }))}>
+          <option value="">Escolha o dia</option>
+          {abertos.map(d => <option key={d.data} value={d.data}>{dataLonga(d.data)}{d.horarios.some(h => h.livre) ? '' : ' (lotado)'}</option>)}
+        </select></div>
+      <div><span style={{ fontWeight: 600, fontSize: '.9rem', display: 'block', marginBottom: 4 }}>Período</span>
+        <div className="seg" role="group" aria-label="Período">{[['manha', 'Manhã'], ['tarde', 'Tarde'], ['qualquer', 'Qualquer horário']].map(([k, t]) =>
+          <button key={k} type="button" aria-pressed={espera.periodo === k} onClick={() => setEspera(v => ({ ...v, periodo: k }))}>{t}</button>)}</div></div>
+      {!cad && <Campos form={form} setForm={setForm} semEmail />}
+      <p className="err" role="alert">{erro}</p>
+    </>;
+    rodape = <button className="cta" disabled={enviando} onClick={async () => {
+      if (!espera.data) { setErro('Escolha o dia.'); return; }
+      const e = validar({ ...dados, email: '', aniversario: '' }, false); if (e) { setErro(e); return; }
+      setErro(''); setEnviando(true);
+      try {
+        const r = await fetch('/api/espera', { method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ nome: dados.nome, telefone: dados.telefone, site: dados.site, data: espera.data, periodo: espera.periodo, servicos: [...sel], pro: pro || null }) });
+        const j = await r.json();
+        if (!r.ok) setErro(j.erro || 'Não deu para salvar.'); else setEspera(v => ({ ...v, ok: true }));
+      } catch { setErro('Sem conexão. Tente de novo.'); } finally { setEnviando(false); }
+    }}>{enviando ? 'Salvando…' : 'Entrar na lista de espera'}</button>;
   } else if (passo === 3) {
     corpo = <>
       <h2>Seus dados</h2>
@@ -231,13 +268,13 @@ function validar(f, cadastro) {
   return '';
 }
 
-function Campos({ form, setForm, cadastro }) {
+function Campos({ form, setForm, cadastro, semEmail }) {
   const set = k => e => setForm(f => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
   return <>
     <div><label htmlFor="f-nome">Nome</label><input id="f-nome" type="text" autoComplete="name" value={form.nome} onChange={set('nome')} maxLength={80} /></div>
     <div><label htmlFor="f-tel">WhatsApp</label><input id="f-tel" type="tel" inputMode="numeric" autoComplete="tel" placeholder="(61) 90000-0000" value={form.telefone}
       onChange={e => setForm(f => ({ ...f, telefone: telFormata(e.target.value) }))} /></div>
-    <div><label htmlFor="f-email">E-mail (opcional)</label><input id="f-email" type="email" autoComplete="email" value={form.email} onChange={set('email')} maxLength={120} /></div>
+    {!semEmail && <div><label htmlFor="f-email">E-mail (opcional)</label><input id="f-email" type="email" autoComplete="email" value={form.email} onChange={set('email')} maxLength={120} /></div>}
     {cadastro && <>
       <div><label htmlFor="f-aniv">Aniversário (opcional)</label><input id="f-aniv" type="text" inputMode="numeric" placeholder="dd/mm" maxLength={5} value={form.aniversario}
         onChange={e => { const d = e.target.value.replace(/\D/g, '').slice(0, 4); setForm(f => ({ ...f, aniversario: d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d })); }} />
