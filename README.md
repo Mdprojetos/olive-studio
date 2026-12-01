@@ -8,7 +8,7 @@
 
 ## Configuração (uma vez só)
 
-1. **Banco de dados:** Supabase > SQL Editor > New query > colar o conteúdo de `supabase/001_inicial.sql` > Run. (Quem já rodou o 001 antes da lista de espera roda também o `supabase/002_lista_espera.sql`.)
+1. **Banco de dados:** Supabase > SQL Editor > New query > colar o conteúdo de `supabase/001_inicial.sql` > Run. (Quem já rodou o 001 antes roda também o `supabase/002_lista_espera.sql` e o `supabase/003_protecao.sql`.)
 2. **Login da Edilene:** Supabase > Authentication > Users > Add user > Create new user (e-mail e senha dela, marcar "Auto Confirm User").
 3. **Liberar o e-mail no painel:** SQL Editor > rodar, com o e-mail dela em letras minúsculas:
    `insert into equipe (email, nome) values ('email.da.edilene@exemplo.com', 'Edilene');`
@@ -19,6 +19,10 @@
 - A trava contra horário duplicado está no próprio banco (`sem_horario_duplicado`): mesmo que duas clientes cliquem no mesmo segundo, só uma consegue.
 - Todas as tabelas têm RLS ligado e nenhuma regra pública: só o servidor do site (com a chave secreta) lê e grava.
 - O painel confere o login e se o e-mail está na tabela `equipe`.
+- Freio contra robôs: campo-isca, no máximo 8 pedidos por hora do mesmo endereço de internet (tabela `tentativas`, só um código embaralhado do IP) e no máximo 3 horários futuros por WhatsApp.
+- Cabeçalhos de segurança (CSP, HSTS, X-Frame-Options etc.) em `next.config.mjs`.
+- Política de privacidade (LGPD) em `/privacidade`, com link no agendamento e no rodapé do site. Aceite de promoções é separado do agendamento.
+- No Supabase: Authentication > Sign In / Providers > desligar "Allow new users to sign up" (só a equipe tem login).
 
 ## Desenvolvimento
 

@@ -279,9 +279,10 @@ function Campos({ form, setForm, cadastro, semEmail }) {
       <div><label htmlFor="f-aniv">Aniversário (opcional)</label><input id="f-aniv" type="text" inputMode="numeric" placeholder="dd/mm" maxLength={5} value={form.aniversario}
         onChange={e => { const d = e.target.value.replace(/\D/g, '').slice(0, 4); setForm(f => ({ ...f, aniversario: d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d })); }} />
         <small className="muted">Para receber um mimo no seu mês.</small></div>
-      <label className="check"><input type="checkbox" checked={form.privacidade} onChange={set('privacidade')} /> Li e aceito a política de privacidade: meus dados são usados só para agendamentos no Olive Studio.</label>
+      <label className="check"><input type="checkbox" checked={form.privacidade} onChange={set('privacidade')} /> <span>Li e aceito a <a className="inline-link" href="/privacidade" target="_blank" rel="noopener">política de privacidade</a>: meus dados são usados só para agendamentos no Olive Studio.</span></label>
       <label className="check"><input type="checkbox" checked={form.promocoes} onChange={set('promocoes')} /> Quero receber promoções e o mimo de aniversário pelo WhatsApp (opcional).</label>
     </>}
+    {!cadastro && <p className="legend">Seus dados são usados só para o agendamento. <a className="inline-link" href="/privacidade" target="_blank" rel="noopener">Política de privacidade</a></p>}
     <div className="hp" aria-hidden="true"><label htmlFor="f-site">Site</label><input id="f-site" type="text" tabIndex={-1} autoComplete="off" value={form.site} onChange={set('site')} /></div>
   </>;
 }

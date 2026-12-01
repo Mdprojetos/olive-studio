@@ -1,6 +1,7 @@
 import { catalogo, db, json } from '@/lib/servidor';
 import { validaData, hojeBR, somaDias, diaSemana } from '@/lib/tempo';
 import { telDigitos, telErro } from '@/lib/telefone';
+import { passouDoLimite } from '@/lib/limite';
 
 export const dynamic = 'force-dynamic';
 const limpa = (v, n) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
@@ -9,6 +10,7 @@ const limpa = (v, n) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, '').trim()
 export async function POST(req) {
   const b = await req.json().catch(() => null);
   if (!b || b.site) return json({ erro: 'Pedido inválido.' }, 400);
+  if (await passouDoLimite(req, 'espera', 8)) return json({ erro: 'Muitos pedidos seguidos. Espere um pouco ou fale com o salão pelo WhatsApp.' }, 429);
   const nome = limpa(b.nome, 80), tel = telDigitos(b.telefone);
   if (nome.length < 2) return json({ erro: 'Escreva seu nome.' }, 400);
   const te = telErro(tel); if (te) return json({ erro: te }, 400);

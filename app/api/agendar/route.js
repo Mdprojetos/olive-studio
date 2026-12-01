@@ -2,6 +2,9 @@ import { catalogo, ocupados, db, json } from '@/lib/servidor';
 import { horariosLivres, escolhePro, sinalExigido } from '@/lib/agenda';
 import { instante, validaData, local } from '@/lib/tempo';
 import { telDigitos, telErro } from '@/lib/telefone';
+import { passouDoLimite } from '@/lib/limite';
+
+const MAX_FUTUROS = 3; // horários marcados ao mesmo tempo pelo mesmo WhatsApp
 
 export const dynamic = 'force-dynamic';
 
@@ -11,6 +14,8 @@ export async function POST(req) {
   let b;
   try { b = await req.json(); } catch { return json({ erro: 'Pedido inválido.' }, 400); }
   if (b.site) return json({ erro: 'Pedido inválido.' }, 400); // campo-isca contra robôs
+  if (await passouDoLimite(req, 'agendar', 8)) return json({ erro: 'Muitos pedidos seguidos. Espere um pouco ou fale com o salão pelo WhatsApp.' }, 429);
+  if (b.remarcar && !/^[0-9a-f-]{36}$/i.test(String(b.remarcar))) return json({ erro: 'Link inválido.' }, 400);
 
   const nome = limpa(b.nome, 80);
   const tel = telDigitos(b.telefone);
@@ -67,6 +72,11 @@ export async function POST(req) {
       ? (await s.from('clientes').update(dados).eq('id', existente.id).select().single()).data
       : (await s.from('clientes').insert(dados).select().single()).data;
     if (!cli) return json({ erro: 'Não deu para salvar seus dados. Tente de novo.' }, 500);
+    // Ninguém reserva 10 horários "por garantia"
+    const { count: futuros } = await s.from('agendamentos').select('id', { count: 'exact', head: true })
+      .eq('cliente_id', cli.id).eq('status', 'confirmado').gt('inicio', new Date().toISOString());
+    if ((futuros || 0) >= MAX_FUTUROS)
+      return json({ erro: `Esse WhatsApp já tem ${MAX_FUTUROS} horários marcados. Para marcar mais, fale com o salão pelo WhatsApp.` }, 400);
   }
   const { count: faltas } = await s.from('agendamentos').select('id', { count: 'exact', head: true }).eq('cliente_id', cli.id).eq('status', 'faltou');
   const sinal = sinalExigido({ duracao, total, faltas: faltas || 0, config: cat.config });
@@ -98,6 +108,6 @@ export async function POST(req) {
   return json({
     codigo: novo.codigo, profissional: p.nome, semPreferencia: !pro,
     ...local(novo.inicio), duracao, total, aPartirDe: svcs.some(x => x.a_partir_de), sinal,
-    servicos: svcs.map(x => x.nome), cliente: cli.nome,
+    servicos: svcs.map(x => x.nome), cliente: antigo ? cli.nome.split(' ')[0] : nome,
   });
 }

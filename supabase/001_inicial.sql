@@ -148,6 +148,15 @@ create unique index if not exists lista_espera_unica on lista_espera (telefone, 
 
 alter table lista_espera enable row level security;
 
+-- ===== Proteção contra robôs (igual ao 003_protecao.sql) =====
+
+create table if not exists tentativas (
+  chave text not null,
+  criado_em timestamptz not null default now()
+);
+create index if not exists tentativas_idx on tentativas (chave, criado_em);
+alter table tentativas enable row level security;
+
 -- ===== Dados de exemplo (trocar pelos reais da Edilene) =====
 insert into profissionais (id, nome, papel, cor, ordem) values
   ('edi', 'Edilene Oliveira', 'Loiros e coloração', '#4f5d2f', 1),
