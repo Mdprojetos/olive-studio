@@ -36,10 +36,10 @@ export default function Page() {
         <p>Não vendemos nem emprestamos seus dados para ninguém.</p>
 
         <h3>Quem mais tem acesso</h3>
-        <p>Só a equipe do salão, pelo painel com senha. Os dados ficam guardados em serviços contratados pelo salão: Supabase (banco de dados, em servidores em São Paulo) e Vercel (hospedagem do site). As mensagens são enviadas pelo WhatsApp do próprio salão.</p>
+        <p>Só a equipe do salão, pelo painel com senha. Os dados ficam guardados em serviços contratados pelo salão: Supabase (banco de dados, em servidores em São Paulo) Vercel (hospedagem do site) e GitHub (cópias de segurança semanais, trancadas com senha). As mensagens são enviadas pelo WhatsApp do próprio salão.</p>
 
         <h3>Por quanto tempo</h3>
-        <p>Enquanto você for cliente do salão. Se pedir para apagar, apagamos em até 15 dias, menos o que a lei obriga a guardar (por exemplo, registros de pagamento).</p>
+        <p>Enquanto você for cliente do salão. Se pedir para apagar, apagamos em até 15 dias, menos o que a lei obriga a guardar (por exemplo, registros de pagamento). As cópias de segurança são apagadas sozinhas em até 28 dias.</p>
 
         <h3>Seus direitos (LGPD)</h3>
         <p>Você pode pedir a qualquer momento: ver quais dados temos, corrigir, apagar, ou deixar de receber promoções. É só mandar uma mensagem:</p>
