@@ -1,0 +1,44 @@
+# Restaurar uma cópia de segurança no banco. Só roda pelo botão "Run workflow".
+# Precisa do número da execução da cópia (está no endereço da página dela)
+# e de escrever RESTAURAR no campo de confirmação.
+name: Restaurar cópia
+
+on:
+  workflow_dispatch:
+    inputs:
+      execucao:
+        description: 'Número da execução da cópia (o número no fim do endereço dela)'
+        required: true
+      confirmar:
+        description: 'Escreva RESTAURAR para confirmar'
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  restaurar:
+    if: inputs.confirmar == 'RESTAURAR'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/download-artifact@v4
+        with:
+          name: olive-copia
+          run-id: ${{ inputs.execucao }}
+          github-token: ${{ github.token }}
+      - name: Destrancar
+        env:
+          BACKUP_SENHA: ${{ secrets.BACKUP_SENHA }}
+        run: |
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BACKUP_SENHA -in olive-copia-*.tar.gz.enc -out copia.tar.gz
+          tar -xzf copia.tar.gz
+      - name: Gravar no banco
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/restaurar.mjs copia
