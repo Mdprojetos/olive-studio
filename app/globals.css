@@ -119,3 +119,6 @@ th{font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.
 .privacidade p,.privacidade li{font-size:.92rem;line-height:1.55;color:var(--ink-2);margin:0}
 .privacidade ul{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px}
 .inline-link{color:var(--olive);font-weight:600}
+.apagar{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px;font-size:.88rem}
+.sm.del{background:var(--bad);border-color:var(--bad);color:#fff}
+.sm:disabled{opacity:.55;cursor:not-allowed}

@@ -44,7 +44,7 @@ function Login({ cliente }) {
 
 // ---------- utilidades ----------
 const segunda = d => somaDias(d, -((diaSemana(d) + 6) % 7));
-const nomeCli = a => a.clientes?.nome || 'Cliente';
+const nomeCli = a => a.clientes?.nome || (a.cliente_id ? 'Cliente' : 'Cliente (dados apagados)');
 const svcTxt = a => a.servicos.map(s => s.nome).join(' + ');
 function pagTag(a) {
   if (a.status === 'cancelado') return <span className="tag bad">Cancelado</span>;
@@ -246,12 +246,20 @@ function Clientes({ api, cadastros }) {
             <td>{cadastros ? (c.aceita_promocoes ? 'Aceita' : 'Não') : new Date(c.criado_em).toLocaleDateString('pt-BR')}</td>
           </tr>)}</tbody></table>}
     </div>
-    <div ref={fichaRef} style={{ scrollMarginTop: 16 }}>{ficha && <Ficha f={ficha} />}</div>
+    <div ref={fichaRef} style={{ scrollMarginTop: 16 }}>{ficha && <Ficha key={ficha.cliente.id} f={ficha} api={api}
+      onApagada={() => { setFicha(null); setLista(l => (l || []).filter(x => x.id !== ficha.cliente.id)); }} />}</div>
   </>;
 }
 
-function Ficha({ f }) {
+function Ficha({ f, api, onApagada }) {
   const h = f.historico, c = f.cliente;
+  const [apagar, setApagar] = useState(false), [apagando, setApagando] = useState(false), [erroApagar, setErroApagar] = useState('');
+  const futuros = h.filter(a => a.status === 'confirmado' && new Date(a.inicio) > new Date()).length;
+  const confirmaApagar = async () => {
+    setApagando(true); setErroApagar('');
+    try { await api(`/api/painel/clientes?id=${c.id}`, { method: 'DELETE' }); onApagada(); }
+    catch (e) { setErroApagar(e.message); setApagando(false); }
+  };
   const feitos = h.filter(a => a.status === 'concluido'), faltas = h.filter(a => a.status === 'faltou').length;
   const gasto = feitos.reduce((s, a) => s + a.pago_centavos, 0);
   return <div className="card" style={{ display: 'grid', gap: 12 }}>
@@ -268,6 +276,16 @@ function Ficha({ f }) {
         <td>{dataCurta(data)} {hhmm(min)}</td><td>{a.servicos.map(s => s.nome).join(' + ')}</td><td>{a.profissionais?.nome}</td>
         <td>{({ confirmado: 'Marcado', concluido: 'Concluído', faltou: 'Faltou', cancelado: 'Cancelado' })[a.status]}{a.pago_centavos ? ' · ' + brl(a.pago_centavos) : ''}</td></tr>; })}
         {!h.length && <tr><td colSpan={4} className="muted">Sem atendimentos nos últimos 6 meses.</td></tr>}</tbody></table>
+    <div className="apagar">
+      {!apagar ? <button className="sm" onClick={() => setApagar(true)}>Apagar dados desta cliente</button> : <>
+        <p style={{ margin: 0 }}><b>Apagar os dados de {c.nome}?</b> Use quando a cliente pedir (LGPD). Nome, WhatsApp, e-mail, aniversário e lista de espera somem para sempre.
+          {futuros ? ` ${futuros === 1 ? 'O horário marcado dela será cancelado' : `Os ${futuros} horários marcados dela serão cancelados`}; avise a cliente antes.` : ''} Os atendimentos antigos ficam na agenda só com serviço e valor, sem o nome. Não dá para desfazer.</p>
+        <div className="btns">
+          <button className="sm del" disabled={apagando} onClick={confirmaApagar}>{apagando ? 'Apagando…' : 'Sim, apagar para sempre'}</button>
+          <button className="sm" disabled={apagando} onClick={() => setApagar(false)}>Não apagar</button>
+        </div>
+        <p className="err" role="alert">{erroApagar}</p></>}
+    </div>
   </div>;
 }
 

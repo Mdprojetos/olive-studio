@@ -157,6 +157,9 @@ create table if not exists tentativas (
 create index if not exists tentativas_idx on tentativas (chave, criado_em);
 alter table tentativas enable row level security;
 
+-- ===== Apagar cliente pela LGPD (igual ao 004_apagar_cliente.sql) =====
+alter table agendamentos alter column cliente_id drop not null;
+
 -- ===== Dados de exemplo (trocar pelos reais da Edilene) =====
 insert into profissionais (id, nome, papel, cor, ordem) values
   ('edi', 'Edilene Oliveira', 'Loiros e coloração', '#4f5d2f', 1),
